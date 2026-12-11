@@ -1,46 +1,47 @@
-# PetaLinux 기반 HLS 가속기 (ZCU104)
+# JNU_DFXISP_Petalinux — 5장. DFXISP 통합 설계의 PetaLinux 빌드
 
-AMD/Xilinx **ZCU104** 보드에서 Vitis HLS로 만든 **행렬 곱셈(Matrix Multiplication) 가속기**를 PetaLinux 임베디드 리눅스와 통합하고, Linux 유저스페이스(C++/Python)에서 UIO로 직접 제어하는 튜토리얼 실습 프로젝트입니다.
+AMD ZCU104(`xczu7ev-ffvc1156-2-e`) 기반 **DFXISP** 튜토리얼의 5장 저장소입니다. DFX 전환 회로, ISP, DPU가 들어 있는 통합 하드웨어(XSA)를 **PetaLinux 2024.1**로 리눅스 이미지(부팅 파일과 rootfs, SD용 WIC)로 만드는 과정을 다룹니다. 이 장은 **PC만 사용**하며, 보드에 굽고 부팅해 DPU와 ISP 제어 장치가 보이는지 확인하는 단계는 6장에서 합니다.
 
-- **대상 보드:** Xilinx ZCU104 (Zynq UltraScale+ MPSoC, `xczu7ev-ffvc1156-2-e`)
-- **툴 버전:** Vivado / Vitis HLS / PetaLinux 전부 **2024.1**
-- **개발 환경:** 네이티브 Ubuntu 24.04 LTS (WSL/Windows 미사용)
-- **원본 튜토리얼:** [Xilinx-PetaLinux-Based-FPGA-Acceleration-Design-Tutorial](https://github.com/vandinhtranengg/Xilinx-PetaLinux-Based-FPGA-Acceleration-Design-Tutorial/)
+## 부록: PetaLinux 입문 실습 (선택 사항)
 
-## 아키텍처 한눈에 보기
+PetaLinux가 처음이라면 이 장 전에 [`appendix/JNU_Lab_Petalinux`](appendix/JNU_Lab_Petalinux/)의 **행렬 곱셈 가속기** 실습을 해 보시길 권합니다. HLS 가속기를 Vivado와 PetaLinux에 통합해 UIO로 제어하는 흐름을 작은 예제로 익힙니다. **선택 사항**이며, 5장은 부록의 파일을 사용하지 않습니다. 이 장은 그 흐름을 이미 안다고 가정합니다.
 
+- **출처:** 부록은 제주대학교 임베디드 시스템 연구실 소속 **Tran Van Dinh**의 [Xilinx-PetaLinux-Based-FPGA-Acceleration-Design-Tutorial](https://github.com/vandinhtranengg/Xilinx-PetaLinux-Based-FPGA-Acceleration-Design-Tutorial/)을 바탕으로 합니다. 저작권은 원작자에게 있으며, 인용하거나 재사용할 때는 원작자와 원본 저장소를 함께 밝혀 주세요.
+- 한글 정리: 제주대학교 임베디드 시스템 설계 연구실.
+
+## 이 장이 다루는 범위
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| 5.1 | PetaLinux 환경과 입력 파일(XSA) 준비 | [PDF](docs/ch5_petalinux.pdf) 작성, 빌드·패키징 실행 확인 완료(부팅은 6장) |
+| 5.2 | 프로젝트 생성과 하드웨어 설명 가져오기 | [PDF](docs/ch5_petalinux.pdf) 작성, 빌드·패키징 실행 확인 완료(부팅은 6장) |
+| 5.3 | 커널 설정, 디바이스 트리(UIO, 예약 메모리), DPU 드라이버 | [PDF](docs/ch5_petalinux.pdf) 작성, 빌드·패키징 실행 확인 완료(부팅은 6장) |
+| 5.4 | rootfs 구성(Vitis AI 런타임, Python 패키지) | [PDF](docs/ch5_petalinux.pdf) 작성, 빌드·패키징 실행 확인 완료(부팅은 6장) |
+| 5.5 | 빌드와 부팅 파일 패키징 | [PDF](docs/ch5_petalinux.pdf) 작성, 빌드·패키징 실행 확인 완료(부팅은 6장) |
+| 5.6 | 산출물 점검(PC): 디바이스 트리 역컴파일로 DPU·UIO·예약 메모리 확인, 이미지 해시 기록 | [PDF](docs/ch5_petalinux.pdf) 작성, 빌드·패키징 실행 확인 완료(부팅은 6장) |
+
+- **입력:** DFX·ISP·DPU가 들어 있는 통합 설계의 XSA. 이 장은 4장에서 내보낸 `ch4_dpu_normal.xsa`를 사용합니다.
+- **산출물:** `BOOT.BIN`, 커널 이미지와 부팅 스크립트, rootfs, SD용 WIC.
+- DPU는 B4096이며 지문은 `0x101000056010407`입니다. 보드에서 지문(`xdputil query`)과 `/dev/dpu`, UIO를 확인하는 과정은 6장에서 합니다.
+
+## 구성
+
+```text
+JNU_DFXISP_Petalinux/
+├── appendix/       # 부록: PetaLinux 입문 실습(선택 사항, 출처는 위 참조)
+├── docs/           # 장 튜토리얼 PDF
+├── recipes-vitis-ai/  # Vitis AI PetaLinux 레시피(AMD Vitis AI 기반, Apache-2.0, XRT 없이 빌드하도록 수정)
+├── verify_ch5.sh   # 결과 검증(읽기 전용)
+└── README.md
 ```
-Linux Userspace App (C++ / Python)
-        | mmap()
-Linux Kernel — UIO 드라이버 (mmult-control, mmult-buffer)
-        | AXI-Lite 제어              | DDR 직접 접근 (DMA)
-PS (ARM Cortex-A53)  <——>  PL (FPGA: HLS 행렬곱셈 가속기)
-```
 
-- **제어 경로:** CPU → AXI-Lite (`0xA0000000`, 64KiB) → 가속기 START/DONE 레지스터
-- **데이터 경로:** 가속기 → AXI Master → 예약된 물리 DDR (`0x70000000`, 16MiB) 직접 R/W
+PetaLinux 프로젝트 자체(`build/`, `images/` 등)는 수십 GB의 빌드 산출물이므로 저장소에 올리지 않고 로컬에만 둡니다.
 
-## 폴더 구조
+## 다른 장
 
-```
-petalinux_accel/
-├── hls/            HLS 가속기 소스 (mmult.cpp, 테스트벤치)
-├── app/            유저스페이스 제어 앱 (C++ / Python)
-├── docs/           튜토리얼 원문(PDF) 및 한글 정리 노트
-├── mmult_hls/       Vitis HLS 프로젝트  (git 미추적, 로컬 생성물)
-├── mmult_zcu104/    Vivado 프로젝트     (git 미추적, 로컬 생성물)
-└── project/         PetaLinux 프로젝트  (git 미추적, 로컬 생성물)
-```
-
-`mmult_hls/`, `mmult_zcu104/`, `project/`는 각각 Vitis HLS, Vivado, PetaLinux 툴이 생성하는 대용량 빌드 산출물(수십GB)이라 저장소에는 올리지 않고 로컬에만 둡니다. 소스(`hls/`, `app/`)와 문서(`docs/`)만으로 전체 워크플로우를 다시 재현할 수 있습니다.
-
-## 진행 순서
-
-1. Vitis HLS로 `hls/mmult.cpp` 합성 → IP 패키징
-2. Vivado에서 ZynqMP PS와 가속기 IP 연결 → 비트스트림/XSA 생성
-3. PetaLinux 프로젝트에 XSA 임포트 → 디바이스 트리 자동 생성
-4. `system-user.dtsi`로 UIO 노출 + DDR 메모리 예약
-5. 커널 UIO 설정, rootfs 구성, `app/`의 C++/Python 앱을 rootfs에 포함
-6. 전체 빌드 → SD카드 부팅 → 보드에서 가속기 실행/검증
-
-자세한 절차는 [`docs/PetaLinux_tutorial_Note.md`](docs/PetaLinux_tutorial_Note.md)에 단계별로 정리되어 있습니다.
+| 장 | 저장소 |
+|---|---|
+| 1장 ISP 생성 | [JNU_DFXISP_ISP](https://github.com/haengmini/JNU_DFXISP_ISP) |
+| 2장 DFX 전환 | [JNU_DFXISP_DFX](https://github.com/haengmini/JNU_DFXISP_DFX) |
+| 3·4장 AI와 DPU | [JNU_DFXISP_AI](https://github.com/haengmini/JNU_DFXISP_AI) |
+| 6장 End-to-End | [JNU_DFXISP_Tutorials](https://github.com/haengmini/JNU_DFXISP_Tutorials) |

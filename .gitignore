@@ -37,3 +37,5 @@
 
 # Xilinx 툴 세션 캐시 (XSCT 등, 재생성 가능)
 .Xil/
+# PetaLinux 프로젝트(빌드 산출물, 수십 GB)
+/petalinux_workspace/
