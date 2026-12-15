@@ -39,3 +39,5 @@
 .Xil/
 # PetaLinux 프로젝트(빌드 산출물, 수십 GB)
 /petalinux_workspace/
+
+*.pptx

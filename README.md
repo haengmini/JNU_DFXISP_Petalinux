@@ -29,13 +29,26 @@ PetaLinux가 처음이라면 이 장 전에 [`appendix/JNU_Lab_Petalinux`](appen
 ```text
 JNU_DFXISP_Petalinux/
 ├── appendix/       # 부록: PetaLinux 입문 실습(선택 사항, 출처는 위 참조)
-├── docs/           # 장 튜토리얼 PDF
+├── docs/
+│   ├── ch5_petalinux.pdf         # 5장 튜토리얼 문서 (문서형 PDF)
+│   └── ch5_petalinux_slides.pdf  # 5장 튜토리얼 슬라이드 (슬라이드형 PDF)
 ├── recipes-vitis-ai/  # Vitis AI PetaLinux 레시피(AMD Vitis AI 기반, Apache-2.0, XRT 없이 빌드하도록 수정)
 ├── verify_ch5.sh   # 결과 검증(읽기 전용)
 └── README.md
 ```
 
 PetaLinux 프로젝트 자체(`build/`, `images/` 등)는 수십 GB의 빌드 산출물이므로 저장소에 올리지 않고 로컬에만 둡니다.
+
+## 시작하기
+
+1. 아래 두 가지 형식 중 편한 문서를 선택해 절차를 따라 진행합니다.
+   - **문서형(Word 기반) PDF:** [docs/ch5_petalinux.pdf](docs/ch5_petalinux.pdf)
+   - **슬라이드형(PPTX 기반) PDF:** [docs/ch5_petalinux_slides.pdf](docs/ch5_petalinux_slides.pdf)
+2. 빌드 완료 후 결과 점검(읽기 전용):
+
+```bash
+bash verify_ch5.sh
+```
 
 ## 전체 튜토리얼 저장소
 
